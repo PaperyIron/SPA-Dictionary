@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Wordly - Mini Dictionary</title>
+    <link rel="stylesheet" href="./styles.css">
+    <link rel="icon" href="./favicon.ico" type="image/x-icon">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>Wordly Dictionary</h1>
+            <p>Search words and View definitions</p>
+        </header>
+        <section>
+            <form id="searchForm">
+                <label for="searchInput" class="searchLabel">Search For a Word</label>
+                <input id="searchInput" name="q" type="search" placeholder="Search for a word..." required />
+                <button type="submit">Search</button>
+                <button type="button" id="clearBtn">Clear</button>
+            </form>
+            <div id="status" class="" role="status"></div>
+        </section>
+        <main class="grid">
+            <section id="results">
+                <p class="muted">Type a word above to get started</p>
+            </section>
+        </main>
+    </div>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            margin: 0;
+            padding: 24px;
+            background: wheat;
+            color: #333;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        .searchLabel {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+        }
+
+        .muted {
+            color: #666;
+        }
+
+        .definition {
+            margin: 8px 0;
+        }
+
+        .example {
+            margin-top: 4px;
+            color: var(--muted);
+            border-left: 3px solid #ccc;
+            padding-left: 10px;
+            font-style: italic;
+        }
+
+        .meaning {
+            margin: 14px 0 10px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+        }
+
+        .container {
+            margin: 0 auto;
+        }
+
+        .word-header {
+            background: #fcf5e8;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .word-title {
+            font-size: 2.5em;
+            margin: 0 0 8px 0;
+        }
+
+        .phonetic {
+            font-size: 1.2em;
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+    <script>
+        const $ = (sel, root = document) => root.querySelector(sel);
+        const results = $('#results');
+        const favorites = $('#favorites');
+        const statusNode = $('#status');
+
+        function setStatus(msg) { statusNode.textContent = msg; }
+        function renderEmptyPrompt() {
+            results.innerHTML = '';
+        }
+
+        $('#searchForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const query = $('#searchInput').value.trim();
+            if (query) {
+                performSearch(query);
+            }
+        })
+
+        $('#clearBtn').addEventListener('click', () => {
+            $('#searchInput').value = '';
+            setStatus("Cleared");
+            renderEmptyPrompt();
+            $('#searchInput').focus();
+        })
+        const API_BASE = 'https://api.dictionaryapi.dev/api/v2/entries';
+
+        async function fetchWord(word, lang = 'en') {
+            const url = `${API_BASE}/${lang}/${word}`;
+            const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            if (!resp.ok) {
+                throw new Error('Word not found');
+            }
+            return resp.json();
+        }
+
+        async function performSearch(word) {
+            setStatus(`Searching for ${word}...`)
+            try {
+                const payload = await fetchWord(word);
+                renderResults(payload);
+                setStatus(`Found results for ${word}`);
+            } catch (error) {
+                setStatus('Search failed');
+            }
+        }
+
+        function renderResults(data) {
+            const entry = data[0] || {};
+            const { word, phonetic, phonetics, meanings, sourceUrls } = entry; //accessing the entrys from entry
+
+            const phoneticText = phonetic || (phonetics && phonetics[0]?.text) || ''; 
+            const wordHeader = `
+                <div class="word-header">
+                    <div class='word-title'>
+                        ${word}
+                    </div>
+                ${phoneticText ? `<div class="phonetic">${phoneticText}</div>` : ''}
+               </div>
+            `;
+            console.log(data)
+            const definitionsHTML = meanings.map(meaning => {
+                const items = (meaning.definitions || []).slice(0, 3).map((def, i) => `
+                <div class="definition">
+                    <strong>${i + 1}.</strong> ${def.definition}
+                    ${def.example ? `<div class ="example">"${def.example}</div>` : ''}
+                </div>
+                `).join('');
+
+                const syns = new Set();
+                (meaning.synonyms || []).forEach(syn => syns.add(syn));
+                (meaning.definitions || []).forEach(def => (def.synonyms || []).forEach(syn => syns.add(syn)))
+
+                const synonymsHTML = syns.size ? `
+                    <div class="syns">
+                        <span class="muted">Synonyms:</span>  ${[...syns].slice(0, 5).join(', ')
+                    }
+                    </div>
+                `: ''
+
+                console.log('synonyms', syns);
+
+                return `
+                    <section class="meaning">
+                        <h3>${meaning.partOfSpeech}</h3>
+                        ${items}
+                        ${synonymsHTML}
+                    </section>
+                `;
+
+            }).join('');
+
+            results.innerHTML = `
+            ${wordHeader}    
+            ${definitionsHTML}
+            `;
+
+        }        
+    </script>
+</body>
+
+</html>
